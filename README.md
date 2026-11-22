@@ -61,9 +61,3 @@ O sistema será aberto no navegador.
 ## Autores
 Leonardo Gabriel Rodrigues de Lima
 Miguel Stroparo Schefer
-
-Projeto acadêmico — Volkswagen Motors.
-
-## 📅 Ano
-
-2026
