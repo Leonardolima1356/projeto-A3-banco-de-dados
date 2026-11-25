@@ -1,19 +1,20 @@
 
 import streamlit as st
 import pandas as pd
+
 from database.conexao import consultar
 
+
 st.set_page_config(
-    page_title="Relatórios - Volkswagen Motors",
+    page_title="Relatórios | Aurora Motors",
     page_icon="📊",
     layout="wide"
 )
 
-st.title("📊 Relatórios Gerenciais")
-st.caption("Indicadores de desempenho da Volkswagen Motors.")
-st.divider()
+st.title("Relatórios gerenciais")
 
-# Indicadores gerais
+
+# consultar indicadores gerais
 try:
     _, dados = consultar("""
         SELECT
@@ -44,10 +45,9 @@ except Exception as erro:
     st.error("Erro ao carregar indicadores.")
     st.exception(erro)
 
-st.divider()
 
-# Veículos mais vendidos
-st.subheader("🚗 Veículos Mais Vendidos")
+# consultar veículos mais vendidos
+st.subheader("Veículos mais vendidos")
 
 try:
     colunas, dados = consultar("""
@@ -74,7 +74,7 @@ try:
 
         st.dataframe(
             df_veiculos,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
     else:
@@ -84,10 +84,9 @@ except Exception as erro:
     st.error("Erro ao gerar relatório de veículos.")
     st.exception(erro)
 
-st.divider()
 
-# Vendas por funcionário
-st.subheader("👥 Desempenho dos Funcionários")
+# consultar desempenho dos funcionários
+st.subheader("Desempenho dos funcionários")
 
 try:
     colunas, dados = consultar("""
@@ -107,7 +106,7 @@ try:
 
     st.dataframe(
         df_funcionarios,
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -115,10 +114,9 @@ except Exception as erro:
     st.error("Erro ao gerar relatório de funcionários.")
     st.exception(erro)
 
-st.divider()
 
-# Estoque
-st.subheader("📦 Situação do Estoque")
+# consultar situação do estoque
+st.subheader("Situação do estoque")
 
 try:
     colunas, dados = consultar("""
@@ -136,7 +134,7 @@ try:
 
     st.dataframe(
         df_estoque,
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -149,10 +147,9 @@ except Exception as erro:
     st.error("Erro ao gerar relatório de estoque.")
     st.exception(erro)
 
-st.divider()
 
-# Faturamento mensal
-st.subheader("📅 Faturamento Mensal")
+# consultar faturamento mensal
+st.subheader("Faturamento mensal")
 
 try:
     colunas, dados = consultar("""
@@ -175,7 +172,7 @@ try:
 
         st.dataframe(
             df_mensal,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
     else:
@@ -185,5 +182,5 @@ except Exception as erro:
     st.error("Erro ao gerar relatório mensal.")
     st.exception(erro)
 
-st.divider()
-st.caption("Volkswagen Motors © 2026")
+
+st.caption("Aurora Motors © 2026")

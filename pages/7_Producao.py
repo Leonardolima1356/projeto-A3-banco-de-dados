@@ -2,19 +2,20 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
+
 from database.conexao import consultar, conectar
 
+
 st.set_page_config(
-    page_title="Produção - Volkswagen Motors",
+    page_title="Produção | Aurora Motors",
     page_icon="🏭",
     layout="wide"
 )
 
-st.title("🏭 Gerenciamento da Produção")
-st.caption("Controle das ordens de fabricação de veículos.")
-st.divider()
+st.title("Produção")
 
-# Indicadores
+
+# consultar indicadores da produção
 try:
     _, indicadores = consultar("""
         SELECT
@@ -33,6 +34,7 @@ try:
     andamento, concluidas, unidades = indicadores[0]
 
     col1, col2, col3 = st.columns(3)
+
     col1.metric("Em andamento", andamento)
     col2.metric("Produções concluídas", concluidas)
     col3.metric("Unidades em fabricação", unidades)
@@ -41,10 +43,9 @@ except Exception as erro:
     st.error("Erro ao carregar indicadores.")
     st.exception(erro)
 
-st.divider()
 
-# Histórico
-st.subheader("Ordens de Produção")
+# consultar histórico de produção
+st.subheader("Ordens de produção")
 
 try:
     colunas, dados = consultar("""
@@ -62,16 +63,20 @@ try:
     """)
 
     df = pd.DataFrame(dados, columns=colunas)
-    st.dataframe(df, use_container_width=True, hide_index=True)
+
+    st.dataframe(
+        df,
+        width="stretch",
+        hide_index=True
+    )
 
 except Exception as erro:
     st.error("Erro ao carregar as ordens de produção.")
     st.exception(erro)
 
-st.divider()
 
-# Nova produção
-st.subheader("Registrar Nova Produção")
+# buscar veículos para nova produção
+st.subheader("Registrar nova produção")
 
 try:
     _, veiculos = consultar("""
@@ -82,12 +87,14 @@ try:
 
     if not veiculos:
         st.warning("Cadastre um veículo antes de iniciar uma produção.")
+
     else:
         mapa_veiculos = {
             f"{modelo} (Código {id_})": id_
             for id_, modelo in veiculos
         }
 
+        # preencher formulário de produção
         with st.form("form_producao"):
             veiculo = st.selectbox(
                 "Veículo",
@@ -106,34 +113,27 @@ try:
                 value=date.today()
             )
 
-            confirmar = st.form_submit_button(
-                "Registrar produção",
-                use_container_width=True
-            )
+            confirmar = st.form_submit_button("Registrar produção")
 
+        # cadastrar ordem de produção
         if confirmar:
             try:
-                executar_sql = """
-                    INSERT INTO producao (
-                        id_veiculo,
-                        quantidade,
-                        data_inicio,
-                        status
-                    )
-                    VALUES (%s, %s, %s, %s)
-                """
-
                 with conectar() as conexao:
                     with conexao.cursor() as cursor:
-                        cursor.execute(
-                            executar_sql,
-                            (
-                                mapa_veiculos[veiculo],
-                                int(quantidade),
+                        cursor.execute("""
+                            INSERT INTO producao (
+                                id_veiculo,
+                                quantidade,
                                 data_inicio,
-                                "Em andamento"
+                                status
                             )
-                        )
+                            VALUES (%s, %s, %s, %s)
+                        """, (
+                            mapa_veiculos[veiculo],
+                            int(quantidade),
+                            data_inicio,
+                            "Em andamento"
+                        ))
 
                 st.success("Produção registrada com sucesso!")
                 st.rerun()
@@ -145,10 +145,9 @@ except Exception as erro:
     st.error("Erro ao carregar os veículos.")
     st.exception(erro)
 
-st.divider()
 
-# Atualização de status
-st.subheader("Atualizar Produção")
+# buscar produções em andamento
+st.subheader("Atualizar produção")
 
 try:
     _, producoes = consultar("""
@@ -166,12 +165,14 @@ try:
 
     if not producoes:
         st.info("Não existem produções em andamento.")
+
     else:
         mapa_producoes = {
             f"Produção #{id_} — {modelo} ({qtd} unidade(s))": id_
             for id_, modelo, qtd, status in producoes
         }
 
+        # preencher formulário de atualização
         with st.form("form_atualizar_producao"):
             producao_escolhida = st.selectbox(
                 "Selecione a produção",
@@ -183,78 +184,83 @@ try:
                 ["Em andamento", "Concluida", "Cancelada"]
             )
 
-            confirmar_status = st.form_submit_button(
-                "Atualizar status",
-                use_container_width=True
-            )
+            confirmar_status = st.form_submit_button("Atualizar status")
 
+        # atualizar status da produção
         if confirmar_status:
             id_producao = mapa_producoes[producao_escolhida]
 
-            try:
-                with conectar() as conexao:
-                    with conexao.cursor() as cursor:
+            if novo_status == "Em andamento":
+                st.info("A produção continua em andamento.")
 
-                        cursor.execute("""
-                            SELECT id_veiculo, quantidade, status
-                            FROM producao
-                            WHERE id_producao = %s
-                            FOR UPDATE
-                        """, (id_producao,))
+            else:
+                try:
+                    with conectar() as conexao:
+                        with conexao.cursor() as cursor:
 
-                        producao = cursor.fetchone()
-
-                        if producao is None:
-                            raise ValueError("Produção não encontrada.")
-
-                        id_veiculo, quantidade, status_atual = producao
-
-                        if status_atual != "Em andamento":
-                            raise ValueError(
-                                "Esta produção já foi atualizada."
-                            )
-
-                        if novo_status == "Concluida":
+                            # bloquear produção durante atualização
                             cursor.execute("""
-                                UPDATE estoque
-                                SET
-                                    quantidade = quantidade + %s,
-                                    ultima_atualizacao = CURRENT_TIMESTAMP
-                                WHERE id_veiculo = %s
-                            """, (quantidade, id_veiculo))
+                                SELECT id_veiculo, quantidade, status
+                                FROM producao
+                                WHERE id_producao = %s
+                                FOR UPDATE
+                            """, (id_producao,))
 
-                            if cursor.rowcount == 0:
+                            producao = cursor.fetchone()
+
+                            if producao is None:
+                                raise ValueError("Produção não encontrada.")
+
+                            id_veiculo, quantidade, status_atual = producao
+
+                            if status_atual != "Em andamento":
                                 raise ValueError(
-                                    "Registro de estoque não encontrado."
+                                    "Esta produção já foi atualizada."
                                 )
 
-                            cursor.execute("""
-                                UPDATE producao
-                                SET
-                                    status = %s,
-                                    data_conclusao = CURRENT_DATE
-                                WHERE id_producao = %s
-                            """, (novo_status, id_producao))
+                            if novo_status == "Concluida":
 
-                        elif novo_status == "Cancelada":
-                            cursor.execute("""
-                                UPDATE producao
-                                SET status = %s
-                                WHERE id_producao = %s
-                            """, (novo_status, id_producao))
+                                # adicionar veículos ao estoque
+                                cursor.execute("""
+                                    UPDATE estoque
+                                    SET
+                                        quantidade = quantidade + %s,
+                                        ultima_atualizacao = CURRENT_TIMESTAMP
+                                    WHERE id_veiculo = %s
+                                """, (quantidade, id_veiculo))
 
-                        else:
-                            st.info("A produção continua em andamento.")
+                                if cursor.rowcount == 0:
+                                    raise ValueError(
+                                        "Registro de estoque não encontrado."
+                                    )
 
-                st.success("Produção atualizada com sucesso!")
-                st.rerun()
+                                # concluir produção
+                                cursor.execute("""
+                                    UPDATE producao
+                                    SET
+                                        status = %s,
+                                        data_conclusao = CURRENT_DATE
+                                    WHERE id_producao = %s
+                                """, (novo_status, id_producao))
 
-            except Exception as erro:
-                st.error(f"Erro ao atualizar produção: {erro}")
+                            elif novo_status == "Cancelada":
+
+                                # cancelar produção
+                                cursor.execute("""
+                                    UPDATE producao
+                                    SET status = %s
+                                    WHERE id_producao = %s
+                                """, (novo_status, id_producao))
+
+                    st.success("Produção atualizada com sucesso!")
+                    st.rerun()
+
+                except Exception as erro:
+                    st.error(f"Erro ao atualizar produção: {erro}")
 
 except Exception as erro:
     st.error("Erro ao carregar produções disponíveis.")
     st.exception(erro)
 
-st.divider()
-st.caption("Volkswagen Motors © 2026")
+
+st.caption("Aurora Motors © 2026")

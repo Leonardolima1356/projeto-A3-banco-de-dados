@@ -4,26 +4,23 @@ import pandas as pd
 
 from database.conexao import conectar, consultar, executar
 
+
 st.set_page_config(
-    page_title="Veículos | Volkswagen Motors",
+    page_title="Veículos | Aurora Motors",
     page_icon="🚗",
     layout="wide"
 )
 
-st.title("🚗 Gerenciamento de Veículos")
-st.caption("Cadastro e controle dos automóveis da montadora.")
-
-st.divider()
+st.title("Veículos")
 
 
-# ==========================================
-# LISTAR VEICULOS
-# ==========================================
-
+# listar veículos
 st.subheader("Veículos cadastrados")
 
-def listar_veiculos():
+veiculos = []
+opcoes = {}
 
+try:
     colunas, dados = consultar("""
         SELECT
             v.id_veiculo AS "ID",
@@ -40,41 +37,29 @@ def listar_veiculos():
         ORDER BY v.modelo
     """)
 
-    return pd.DataFrame(dados, columns=colunas)
-
-
-try:
-    df = listar_veiculos()
+    df = pd.DataFrame(dados, columns=colunas)
 
     st.dataframe(
         df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
+
+    total_estoque = int(df["Estoque"].sum()) if not df.empty else 0
 
     col1, col2 = st.columns(2)
 
     col1.metric("Modelos cadastrados", len(df))
-
-    total_estoque = int(df["Estoque"].sum()) if not df.empty else 0
-
     col2.metric("Veículos em estoque", total_estoque)
 
 except Exception as erro:
     st.error(f"Erro ao consultar veículos: {erro}")
 
 
-st.divider()
-
-
-# ==========================================
-# CADASTRAR VEICULO
-# ==========================================
-
-st.subheader("Cadastrar novo veículo")
+# cadastrar veículo
+st.subheader("Cadastrar veículo")
 
 with st.form("form_cadastrar_veiculo"):
-
     modelo = st.text_input("Modelo")
 
     col1, col2 = st.columns(2)
@@ -82,7 +67,7 @@ with st.form("form_cadastrar_veiculo"):
     with col1:
         marca = st.text_input(
             "Marca",
-            value="Volkswagen"
+            value="Aurora"
         )
 
         ano = st.number_input(
@@ -105,25 +90,16 @@ with st.form("form_cadastrar_veiculo"):
             step=1000.0
         )
 
-    cadastrar = st.form_submit_button(
-        "Cadastrar veículo",
-        use_container_width=True
-    )
+    cadastrar = st.form_submit_button("Cadastrar veículo")
 
     if cadastrar:
-
         if not modelo.strip() or not marca.strip():
             st.error("Modelo e marca são obrigatórios.")
-
         else:
-
             try:
-                # Uma transação para cadastrar o veículo
-                # e seu registro inicial no estoque.
-
+                # cadastrar veículo e estoque inicial
                 with conectar() as conexao:
                     with conexao.cursor() as cursor:
-
                         cursor.execute("""
                             INSERT INTO veiculos
                             (modelo, marca, ano, cor, motor, preco)
@@ -146,27 +122,15 @@ with st.form("form_cadastrar_veiculo"):
                             VALUES (%s, 0)
                         """, (id_veiculo,))
 
-                st.success(
-                    "Veículo cadastrado e registrado no estoque!"
-                )
-
+                st.success("Veículo cadastrado e registrado no estoque!")
                 st.rerun()
 
             except Exception as erro:
                 st.error(f"Erro ao cadastrar veículo: {erro}")
 
 
-st.divider()
-
-
-# ==========================================
-# EDITAR VEICULO
-# ==========================================
-
-st.subheader("Editar veículo")
-
+# buscar veículos para edição e exclusão
 try:
-
     _, veiculos = consultar("""
         SELECT
             id_veiculo,
@@ -180,122 +144,110 @@ try:
         ORDER BY modelo
     """)
 
-    if veiculos:
-
-        opcoes = {
-            f"{v[1]} - {v[2]} (ID: {v[0]})": v[0]
-            for v in veiculos
-        }
-
-        selecionado = st.selectbox(
-            "Selecione o veículo",
-            list(opcoes.keys()),
-            key="editar_veiculo"
-        )
-
-        id_veiculo = opcoes[selecionado]
-
-        veiculo = next(
-            v for v in veiculos
-            if v[0] == id_veiculo
-        )
-
-        with st.form("form_editar_veiculo"):
-
-            novo_modelo = st.text_input(
-                "Modelo",
-                value=veiculo[1]
-            )
-
-            nova_marca = st.text_input(
-                "Marca",
-                value=veiculo[2]
-            )
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-                novo_ano = st.number_input(
-                    "Ano",
-                    min_value=1900,
-                    max_value=2100,
-                    value=int(veiculo[3])
-                )
-
-                nova_cor = st.text_input(
-                    "Cor",
-                    value=veiculo[4] or ""
-                )
-
-            with col2:
-                novo_motor = st.text_input(
-                    "Motor",
-                    value=veiculo[5] or ""
-                )
-
-                novo_preco = st.number_input(
-                    "Preço (R$)",
-                    min_value=0.0,
-                    value=float(veiculo[6]),
-                    step=1000.0
-                )
-
-            atualizar = st.form_submit_button(
-                "Salvar alterações",
-                use_container_width=True
-            )
-
-            if atualizar:
-
-                if not novo_modelo.strip() or not nova_marca.strip():
-                    st.error("Modelo e marca são obrigatórios.")
-
-                else:
-
-                    try:
-                        executar("""
-                            UPDATE veiculos
-                            SET modelo = %s,
-                                marca = %s,
-                                ano = %s,
-                                cor = %s,
-                                motor = %s,
-                                preco = %s
-                            WHERE id_veiculo = %s
-                        """, (
-                            novo_modelo.strip(),
-                            nova_marca.strip(),
-                            novo_ano,
-                            nova_cor.strip() or None,
-                            novo_motor.strip() or None,
-                            novo_preco,
-                            id_veiculo
-                        ))
-
-                        st.success("Veículo atualizado!")
-                        st.rerun()
-
-                    except Exception as erro:
-                        st.error(f"Erro ao atualizar: {erro}")
-
-    else:
-        st.info("Nenhum veículo cadastrado.")
+    opcoes = {
+        f"{v[1]} - {v[2]} (ID: {v[0]})": v[0]
+        for v in veiculos
+    }
 
 except Exception as erro:
     st.error(f"Erro ao carregar veículos: {erro}")
 
 
-st.divider()
+# editar veículo
+st.subheader("Editar veículo")
+
+if opcoes:
+    selecionado = st.selectbox(
+        "Selecione o veículo",
+        list(opcoes.keys()),
+        key="editar_veiculo"
+    )
+
+    id_veiculo = opcoes[selecionado]
+
+    veiculo = next(
+        v for v in veiculos
+        if v[0] == id_veiculo
+    )
+
+    with st.form("form_editar_veiculo"):
+        novo_modelo = st.text_input(
+            "Modelo",
+            value=veiculo[1]
+        )
+
+        nova_marca = st.text_input(
+            "Marca",
+            value=veiculo[2]
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            novo_ano = st.number_input(
+                "Ano",
+                min_value=1900,
+                max_value=2100,
+                value=int(veiculo[3])
+            )
+
+            nova_cor = st.text_input(
+                "Cor",
+                value=veiculo[4] or ""
+            )
+
+        with col2:
+            novo_motor = st.text_input(
+                "Motor",
+                value=veiculo[5] or ""
+            )
+
+            novo_preco = st.number_input(
+                "Preço (R$)",
+                min_value=0.0,
+                value=float(veiculo[6]),
+                step=1000.0
+            )
+
+        atualizar = st.form_submit_button("Salvar alterações")
+
+        if atualizar:
+            if not novo_modelo.strip() or not nova_marca.strip():
+                st.error("Modelo e marca são obrigatórios.")
+            else:
+                try:
+                    executar("""
+                        UPDATE veiculos
+                        SET modelo = %s,
+                            marca = %s,
+                            ano = %s,
+                            cor = %s,
+                            motor = %s,
+                            preco = %s
+                        WHERE id_veiculo = %s
+                    """, (
+                        novo_modelo.strip(),
+                        nova_marca.strip(),
+                        novo_ano,
+                        nova_cor.strip() or None,
+                        novo_motor.strip() or None,
+                        novo_preco,
+                        id_veiculo
+                    ))
+
+                    st.success("Veículo atualizado!")
+                    st.rerun()
+
+                except Exception as erro:
+                    st.error(f"Erro ao atualizar: {erro}")
+else:
+    st.info("Nenhum veículo cadastrado.")
 
 
-# ==========================================
-# EXCLUIR VEICULO
-# ==========================================
-
+# excluir veículo
 st.subheader("Excluir veículo")
 
-if veiculos:
-
+if opcoes:
     excluir = st.selectbox(
         "Selecione o veículo que deseja excluir",
         list(opcoes.keys()),
@@ -307,16 +259,12 @@ if veiculos:
         key="confirmar_exclusao_veiculo"
     )
 
-    if st.button("Excluir veículo"):
-
+    if st.button("Excluir veículo", type="secondary"):
         if confirmar:
-
             id_excluir = opcoes[excluir]
 
             try:
-                # Impede a exclusão de veículos
-                # que possuem histórico de vendas ou produção.
-
+                # verificar histórico do veículo
                 _, referencias = consultar("""
                     SELECT
                         EXISTS (
@@ -336,11 +284,10 @@ if veiculos:
                         "Este veículo possui histórico de vendas "
                         "ou produção e não pode ser excluído."
                     )
-
                 else:
+                    # excluir veículo e estoque
                     with conectar() as conexao:
                         with conexao.cursor() as cursor:
-
                             cursor.execute("""
                                 DELETE FROM estoque
                                 WHERE id_veiculo = %s
@@ -356,9 +303,7 @@ if veiculos:
 
             except Exception as erro:
                 st.error(f"Não foi possível excluir: {erro}")
-
         else:
             st.warning("Confirme a exclusão antes de continuar.")
-
 else:
     st.info("Não existem veículos para excluir.")

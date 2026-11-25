@@ -4,25 +4,23 @@ import pandas as pd
 
 from database.conexao import consultar, executar
 
+
 st.set_page_config(
-    page_title="Departamentos | Volkswagen Motors",
+    page_title="Departamentos | Aurora Motors",
     page_icon="🏢",
     layout="wide"
 )
 
-st.title("🏢 Gerenciamento de Departamentos")
-st.caption("Controle dos setores da Volkswagen Motors.")
-
-st.divider()
+st.title("Departamentos")
 
 
-# ==========================================
-# LISTAR DEPARTAMENTOS
-# ==========================================
-
+# listar departamentos
 st.subheader("Departamentos cadastrados")
 
-def listar_departamentos():
+departamentos = []
+opcoes = {}
+
+try:
     colunas, dados = consultar("""
         SELECT
             d.id_departamento AS "ID",
@@ -36,49 +34,32 @@ def listar_departamentos():
         ORDER BY d.nome
     """)
 
-    return pd.DataFrame(dados, columns=colunas)
-
-
-try:
-    df = listar_departamentos()
+    df = pd.DataFrame(dados, columns=colunas)
 
     st.dataframe(
         df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
-    st.metric("Total de departamentos", len(df))
+    st.caption(f"Total de departamentos: {len(df)}")
 
 except Exception as erro:
     st.error(f"Erro ao consultar departamentos: {erro}")
 
 
-st.divider()
-
-
-# ==========================================
-# CADASTRAR DEPARTAMENTO
-# ==========================================
-
+# cadastrar departamento
 st.subheader("Cadastrar departamento")
 
 with st.form("form_cadastrar_departamento"):
-
     nome = st.text_input("Nome do departamento")
-
     descricao = st.text_area("Descrição")
 
-    cadastrar = st.form_submit_button(
-        "Cadastrar departamento",
-        use_container_width=True
-    )
+    cadastrar = st.form_submit_button("Cadastrar departamento")
 
     if cadastrar:
-
         if not nome.strip():
             st.error("Informe o nome do departamento.")
-
         else:
             try:
                 executar("""
@@ -99,15 +80,7 @@ with st.form("form_cadastrar_departamento"):
                 )
 
 
-st.divider()
-
-
-# ==========================================
-# EDITAR DEPARTAMENTO
-# ==========================================
-
-st.subheader("Editar departamento")
-
+# buscar departamentos para edição e exclusão
 try:
     _, departamentos = consultar("""
         SELECT id_departamento, nome, descricao
@@ -115,88 +88,74 @@ try:
         ORDER BY nome
     """)
 
-    if departamentos:
-
-        opcoes = {
-            f"{nome} (ID: {id})": id
-            for id, nome, descricao in departamentos
-        }
-
-        selecionado = st.selectbox(
-            "Selecione o departamento",
-            list(opcoes.keys()),
-            key="editar_departamento"
-        )
-
-        id_departamento = opcoes[selecionado]
-
-        registro = next(
-            d for d in departamentos
-            if d[0] == id_departamento
-        )
-
-        with st.form("form_editar_departamento"):
-
-            novo_nome = st.text_input(
-                "Nome",
-                value=registro[1]
-            )
-
-            nova_descricao = st.text_area(
-                "Descrição",
-                value=registro[2] or ""
-            )
-
-            atualizar = st.form_submit_button(
-                "Salvar alterações",
-                use_container_width=True
-            )
-
-            if atualizar:
-
-                if not novo_nome.strip():
-                    st.error("O nome é obrigatório.")
-
-                else:
-                    try:
-                        executar("""
-                            UPDATE departamentos
-                            SET nome = %s,
-                                descricao = %s
-                            WHERE id_departamento = %s
-                        """, (
-                            novo_nome.strip(),
-                            nova_descricao.strip() or None,
-                            id_departamento
-                        ))
-
-                        st.success("Departamento atualizado!")
-                        st.rerun()
-
-                    except Exception:
-                        st.error(
-                            "Não foi possível atualizar. "
-                            "Verifique se o nome já existe."
-                        )
-
-    else:
-        st.info("Nenhum departamento cadastrado.")
+    opcoes = {
+        f"{nome} (ID: {id_departamento})": id_departamento
+        for id_departamento, nome, descricao in departamentos
+    }
 
 except Exception as erro:
     st.error(f"Erro ao carregar departamentos: {erro}")
 
 
-st.divider()
+# editar departamento
+st.subheader("Editar departamento")
+
+if opcoes:
+    selecionado = st.selectbox(
+        "Selecione o departamento",
+        list(opcoes.keys()),
+        key="editar_departamento"
+    )
+
+    id_departamento = opcoes[selecionado]
+
+    registro = next(
+        d for d in departamentos
+        if d[0] == id_departamento
+    )
+
+    with st.form("form_editar_departamento"):
+        novo_nome = st.text_input("Nome", value=registro[1])
+
+        nova_descricao = st.text_area(
+            "Descrição",
+            value=registro[2] or ""
+        )
+
+        atualizar = st.form_submit_button("Salvar alterações")
+
+        if atualizar:
+            if not novo_nome.strip():
+                st.error("O nome é obrigatório.")
+            else:
+                try:
+                    executar("""
+                        UPDATE departamentos
+                        SET nome = %s,
+                            descricao = %s
+                        WHERE id_departamento = %s
+                    """, (
+                        novo_nome.strip(),
+                        nova_descricao.strip() or None,
+                        id_departamento
+                    ))
+
+                    st.success("Departamento atualizado!")
+                    st.rerun()
+
+                except Exception:
+                    st.error(
+                        "Não foi possível atualizar. "
+                        "Verifique se o nome já existe."
+                    )
+else:
+    st.info("Nenhum departamento cadastrado.")
 
 
-# ==========================================
-# EXCLUIR DEPARTAMENTO
-# ==========================================
-
+# excluir departamento
 st.subheader("Excluir departamento")
 
-if departamentos:
-
+if opcoes:
     excluir = st.selectbox(
         "Selecione o departamento que deseja excluir",
         list(opcoes.keys()),
@@ -207,10 +166,8 @@ if departamentos:
         "Confirmo que desejo excluir este departamento."
     )
 
-    if st.button("Excluir departamento"):
-
+    if st.button("Excluir departamento", type="secondary"):
         if confirmar:
-
             try:
                 executar("""
                     DELETE FROM departamentos
@@ -225,6 +182,7 @@ if departamentos:
                     "Não foi possível excluir. "
                     "Verifique se existem funcionários vinculados."
                 )
-
         else:
             st.warning("Confirme a exclusão primeiro.")
+else:
+    st.info("Não existem departamentos para excluir.")

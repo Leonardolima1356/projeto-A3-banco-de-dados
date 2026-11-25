@@ -4,19 +4,18 @@ import pandas as pd
 
 from database.conexao import consultar
 
+
 st.set_page_config(
-    page_title="Volkswagen Motors",
+    page_title="Aurora Motors",
     page_icon="🚗",
     layout="wide"
 )
 
-st.title("🚗 Volkswagen Motors")
-st.caption("Sistema de Gerenciamento da Montadora")
+st.title("Aurora Motors")
 
-st.divider()
 
+# consultar indicadores gerais
 try:
-    # Buscar indicadores diretamente do PostgreSQL
     _, resultado = consultar("""
         SELECT
             (SELECT COUNT(*) FROM funcionarios),
@@ -36,9 +35,8 @@ try:
     col3.metric("Veículos", veiculos)
     col4.metric("Vendas", vendas)
 
-    st.divider()
-
-    st.subheader("Resumo de Estoque")
+    # consultar resumo do estoque
+    st.subheader("Resumo do estoque")
 
     colunas, dados = consultar("""
         SELECT
@@ -56,7 +54,7 @@ try:
 
     st.dataframe(
         df,
-        width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -64,6 +62,5 @@ except Exception as erro:
     st.error("Erro ao carregar o dashboard.")
     st.exception(erro)
 
-st.divider()
 
-st.caption("Volkswagen Motors © 2026")
+st.caption("Aurora Motors © 2026")

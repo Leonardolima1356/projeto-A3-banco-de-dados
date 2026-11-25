@@ -4,27 +4,21 @@ import pandas as pd
 
 from database.conexao import consultar, executar
 
+
 st.set_page_config(
-    page_title="Estoque | Volkswagen Motors",
+    page_title="Estoque | Aurora Motors",
     page_icon="📦",
     layout="wide"
 )
 
-st.title("📦 Gerenciamento de Estoque")
-st.caption("Controle de entrada e saída de veículos.")
-
-st.divider()
+st.title("Estoque")
 
 
-# ==========================================
-# CONSULTA DE ESTOQUE
-# ==========================================
-
+# consultar estoque atual
 st.subheader("Estoque atual")
 
 
 def listar_estoque():
-
     colunas, dados = consultar("""
         SELECT
             e.id_estoque AS "ID",
@@ -43,17 +37,15 @@ def listar_estoque():
 
 
 try:
-
     df = listar_estoque()
 
     st.dataframe(
         df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
     total_veiculos = int(df["Quantidade"].sum()) if not df.empty else 0
-
     modelos = len(df)
 
     estoque_baixo = len(
@@ -70,30 +62,31 @@ except Exception as erro:
     st.error(f"Erro ao consultar estoque: {erro}")
 
 
-st.divider()
+# buscar veículos disponíveis para movimentação
+veiculos = []
+opcoes = {}
 
-
-# ==========================================
-# ENTRADA DE VEÍCULOS
-# ==========================================
-
-st.subheader("Entrada de veículos")
-
-_, veiculos = consultar("""
-    SELECT id_veiculo, modelo
-    FROM veiculos
-    ORDER BY modelo
-""")
-
-if veiculos:
+try:
+    _, veiculos = consultar("""
+        SELECT id_veiculo, modelo
+        FROM veiculos
+        ORDER BY modelo
+    """)
 
     opcoes = {
         f"{modelo} (ID: {id})": id
         for id, modelo in veiculos
     }
 
-    with st.form("form_entrada_estoque"):
+except Exception as erro:
+    st.error(f"Erro ao carregar veículos: {erro}")
 
+
+# registrar entrada de veículos
+st.subheader("Entrada de veículos")
+
+if veiculos:
+    with st.form("form_entrada_estoque"):
         veiculo = st.selectbox(
             "Selecione o veículo",
             list(opcoes.keys())
@@ -106,15 +99,10 @@ if veiculos:
             step=1
         )
 
-        entrada = st.form_submit_button(
-            "Registrar entrada",
-            use_container_width=True
-        )
+        entrada = st.form_submit_button("Registrar entrada")
 
         if entrada:
-
             try:
-
                 executar("""
                     UPDATE estoque
                     SET quantidade = quantidade + %s,
@@ -130,24 +118,15 @@ if veiculos:
 
             except Exception as erro:
                 st.error(f"Erro ao registrar entrada: {erro}")
-
 else:
     st.info("Cadastre veículos antes de movimentar o estoque.")
 
 
-st.divider()
-
-
-# ==========================================
-# SAÍDA DE VEÍCULOS
-# ==========================================
-
+# registrar saída de veículos
 st.subheader("Saída de veículos")
 
 if veiculos:
-
     with st.form("form_saida_estoque"):
-
         veiculo_saida = st.selectbox(
             "Selecione o veículo",
             list(opcoes.keys()),
@@ -161,15 +140,10 @@ if veiculos:
             step=1
         )
 
-        saida = st.form_submit_button(
-            "Registrar saída",
-            use_container_width=True
-        )
+        saida = st.form_submit_button("Registrar saída")
 
         if saida:
-
             try:
-
                 _, resultado = consultar("""
                     UPDATE estoque
                     SET quantidade = quantidade - %s,
@@ -186,27 +160,17 @@ if veiculos:
                 if resultado:
                     st.success("Saída registrada com sucesso!")
                     st.rerun()
-
                 else:
-                    st.error(
-                        "Estoque insuficiente para essa operação."
-                    )
+                    st.error("Estoque insuficiente para essa operação.")
 
             except Exception as erro:
                 st.error(f"Erro ao registrar saída: {erro}")
 
 
-st.divider()
-
-
-# ==========================================
-# ALERTA DE ESTOQUE BAIXO
-# ==========================================
-
-st.subheader("⚠️ Alertas de estoque")
+# consultar alertas de estoque baixo
+st.subheader("Alertas de estoque")
 
 try:
-
     _, alertas = consultar("""
         SELECT
             v.modelo,
@@ -219,7 +183,6 @@ try:
     """)
 
     if alertas:
-
         df_alertas = pd.DataFrame(
             alertas,
             columns=["Modelo", "Quantidade disponível"]
@@ -229,10 +192,9 @@ try:
 
         st.dataframe(
             df_alertas,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
-
     else:
         st.success("Todos os modelos possuem estoque acima do limite.")
 

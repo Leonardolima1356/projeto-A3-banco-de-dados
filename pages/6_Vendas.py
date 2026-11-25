@@ -2,20 +2,22 @@
 import streamlit as st
 import pandas as pd
 from decimal import Decimal
-from database.conexao import consultar, executar, conectar
+
+from database.conexao import consultar, conectar
+
 
 st.set_page_config(
-    page_title="Vendas - Volkswagen Motors",
+    page_title="Vendas | Aurora Motors",
     page_icon="💰",
     layout="wide"
 )
 
-st.title("💰 Gerenciamento de Vendas")
-st.caption("Registro e consulta das vendas realizadas.")
-st.divider()
+st.title("Vendas")
 
-# Histórico de vendas
-st.subheader("Histórico de Vendas")
+
+# consultar histórico de vendas
+
+st.subheader("Histórico de vendas")
 
 try:
     colunas, dados = consultar("""
@@ -25,8 +27,8 @@ try:
             f.nome AS "Funcionário",
             ve.modelo AS "Veículo",
             iv.quantidade AS "Quantidade",
-            iv.preco_unitario AS "Preço Unitário",
-            v.valor_total AS "Valor Total",
+            iv.preco_unitario AS "Preço unitário",
+            v.valor_total AS "Valor total",
             v.data_venda AS "Data",
             v.status AS "Status"
         FROM vendas v
@@ -42,16 +44,20 @@ try:
     """)
 
     df = pd.DataFrame(dados, columns=colunas)
-    st.dataframe(df, use_container_width=True, hide_index=True)
+
+    st.dataframe(
+        df,
+        width="stretch",
+        hide_index=True
+    )
 
 except Exception as erro:
     st.error("Erro ao carregar o histórico de vendas.")
     st.exception(erro)
 
-st.divider()
 
-# Cadastro de venda
-st.subheader("Registrar Nova Venda")
+# buscar dados para registrar uma venda
+st.subheader("Registrar nova venda")
 
 try:
     _, clientes = consultar("""
@@ -83,6 +89,7 @@ try:
             "Cadastre pelo menos um cliente, funcionário "
             "e veículo antes de registrar uma venda."
         )
+
     else:
         mapa_clientes = {
             f"{nome} (Código {id_})": id_
@@ -103,6 +110,7 @@ try:
             for id_, modelo, preco, quantidade in veiculos
         }
 
+        # preencher formulário de venda
         with st.form("form_venda"):
             cliente_escolhido = st.selectbox(
                 "Cliente",
@@ -127,15 +135,16 @@ try:
             )
 
             dados_veiculo = mapa_veiculos[veiculo_escolhido]
-            total = Decimal(str(dados_veiculo["preco"])) * int(quantidade)
+
+            total = (
+                Decimal(str(dados_veiculo["preco"])) * int(quantidade)
+            )
 
             st.metric("Valor total", f"R$ {total:,.2f}")
 
-            confirmar = st.form_submit_button(
-                "Registrar venda",
-                use_container_width=True
-            )
+            confirmar = st.form_submit_button("Registrar venda")
 
+        # registrar venda e atualizar estoque
         if confirmar:
             id_cliente = mapa_clientes[cliente_escolhido]
             id_funcionario = mapa_funcionarios[funcionario_escolhido]
@@ -145,7 +154,7 @@ try:
                 with conectar() as conexao:
                     with conexao.cursor() as cursor:
 
-                        # Bloqueia a linha do estoque durante a operação
+                        # bloquear estoque durante a venda
                         cursor.execute("""
                             SELECT
                                 e.quantidade,
@@ -176,7 +185,7 @@ try:
                             Decimal(str(preco_atual)) * int(quantidade)
                         )
 
-                        # Registra a venda
+                        # registrar a venda
                         cursor.execute("""
                             INSERT INTO vendas (
                                 id_cliente,
@@ -195,7 +204,7 @@ try:
 
                         id_venda = cursor.fetchone()[0]
 
-                        # Registra o item vendido
+                        # registrar item vendido
                         cursor.execute("""
                             INSERT INTO itens_venda (
                                 id_venda,
@@ -211,7 +220,7 @@ try:
                             preco_atual
                         ))
 
-                        # Atualiza o estoque
+                        # atualizar estoque
                         cursor.execute("""
                             UPDATE estoque
                             SET
@@ -232,5 +241,5 @@ except Exception as erro:
     st.error("Erro ao carregar os dados para a venda.")
     st.exception(erro)
 
-st.divider()
-st.caption("Volkswagen Motors © 2026")
+
+st.caption("Aurora Motors © 2026")
