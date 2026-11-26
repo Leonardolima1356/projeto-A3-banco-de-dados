@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 from datetime import date
@@ -198,59 +197,27 @@ try:
                     with conectar() as conexao:
                         with conexao.cursor() as cursor:
 
-                            # bloquear produção durante atualização
-                            cursor.execute("""
-                                SELECT id_veiculo, quantidade, status
-                                FROM producao
-                                WHERE id_producao = %s
-                                FOR UPDATE
-                            """, (id_producao,))
-
-                            producao = cursor.fetchone()
-
-                            if producao is None:
-                                raise ValueError("Produção não encontrada.")
-
-                            id_veiculo, quantidade, status_atual = producao
-
-                            if status_atual != "Em andamento":
-                                raise ValueError(
-                                    "Esta produção já foi atualizada."
+                            if novo_status == "Concluida":
+                                # Concluir produção através de procedure
+                                cursor.execute(
+                                    "CALL concluir_producao(%s)",
+                                    (id_producao,)
                                 )
 
-                            if novo_status == "Concluida":
-
-                                # adicionar veículos ao estoque
-                                cursor.execute("""
-                                    UPDATE estoque
-                                    SET
-                                        quantidade = quantidade + %s,
-                                        ultima_atualizacao = CURRENT_TIMESTAMP
-                                    WHERE id_veiculo = %s
-                                """, (quantidade, id_veiculo))
-
-                                if cursor.rowcount == 0:
-                                    raise ValueError(
-                                        "Registro de estoque não encontrado."
-                                    )
-
-                                # concluir produção
-                                cursor.execute("""
-                                    UPDATE producao
-                                    SET
-                                        status = %s,
-                                        data_conclusao = CURRENT_DATE
-                                    WHERE id_producao = %s
-                                """, (novo_status, id_producao))
-
                             elif novo_status == "Cancelada":
-
-                                # cancelar produção
+                                # Cancelar produção
                                 cursor.execute("""
                                     UPDATE producao
                                     SET status = %s
                                     WHERE id_producao = %s
+                                      AND status = 'Em andamento'
                                 """, (novo_status, id_producao))
+
+                                if cursor.rowcount == 0:
+                                    raise ValueError(
+                                        "A produção não foi encontrada "
+                                        "ou já foi atualizada."
+                                    )
 
                     st.success("Produção atualizada com sucesso!")
                     st.rerun()

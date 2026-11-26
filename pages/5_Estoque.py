@@ -1,8 +1,7 @@
-
 import streamlit as st
 import pandas as pd
 
-from database.conexao import consultar, executar
+from database.conexao import consultar, conectar
 
 
 st.set_page_config(
@@ -48,9 +47,10 @@ try:
     total_veiculos = int(df["Quantidade"].sum()) if not df.empty else 0
     modelos = len(df)
 
-    estoque_baixo = len(
-        df[df["Quantidade"] <= 5]
-    ) if not df.empty else 0
+    estoque_baixo = (
+        len(df[df["Quantidade"] <= 5])
+        if not df.empty else 0
+    )
 
     col1, col2, col3 = st.columns(3)
 
@@ -74,8 +74,8 @@ try:
     """)
 
     opcoes = {
-        f"{modelo} (ID: {id})": id
-        for id, modelo in veiculos
+        f"{modelo} (ID: {id_})": id_
+        for id_, modelo in veiculos
     }
 
 except Exception as erro:
@@ -101,23 +101,25 @@ if veiculos:
 
         entrada = st.form_submit_button("Registrar entrada")
 
-        if entrada:
-            try:
-                executar("""
-                    UPDATE estoque
-                    SET quantidade = quantidade + %s,
-                        ultima_atualizacao = CURRENT_TIMESTAMP
-                    WHERE id_veiculo = %s
-                """, (
-                    quantidade,
-                    opcoes[veiculo]
-                ))
+    if entrada:
+        try:
+            with conectar() as conexao:
+                with conexao.cursor() as cursor:
+                    cursor.execute(
+                        "CALL movimentar_estoque(%s, %s, %s)",
+                        (
+                            opcoes[veiculo],
+                            int(quantidade),
+                            "Entrada"
+                        )
+                    )
 
-                st.success("Entrada registrada com sucesso!")
-                st.rerun()
+            st.success("Entrada registrada com sucesso!")
+            st.rerun()
 
-            except Exception as erro:
-                st.error(f"Erro ao registrar entrada: {erro}")
+        except Exception as erro:
+            st.error(f"Erro ao registrar entrada: {erro}")
+
 else:
     st.info("Cadastre veículos antes de movimentar o estoque.")
 
@@ -142,30 +144,24 @@ if veiculos:
 
         saida = st.form_submit_button("Registrar saída")
 
-        if saida:
-            try:
-                _, resultado = consultar("""
-                    UPDATE estoque
-                    SET quantidade = quantidade - %s,
-                        ultima_atualizacao = CURRENT_TIMESTAMP
-                    WHERE id_veiculo = %s
-                      AND quantidade >= %s
-                    RETURNING quantidade
-                """, (
-                    quantidade_saida,
-                    opcoes[veiculo_saida],
-                    quantidade_saida
-                ))
+    if saida:
+        try:
+            with conectar() as conexao:
+                with conexao.cursor() as cursor:
+                    cursor.execute(
+                        "CALL movimentar_estoque(%s, %s, %s)",
+                        (
+                            opcoes[veiculo_saida],
+                            int(quantidade_saida),
+                            "Saida"
+                        )
+                    )
 
-                if resultado:
-                    st.success("Saída registrada com sucesso!")
-                    st.rerun()
-                else:
-                    st.error("Estoque insuficiente para essa operação.")
+            st.success("Saída registrada com sucesso!")
+            st.rerun()
 
-            except Exception as erro:
-                st.error(f"Erro ao registrar saída: {erro}")
-
+        except Exception as erro:
+            st.error(f"Erro ao registrar saída: {erro}")
 
 # consultar alertas de estoque baixo
 st.subheader("Alertas de estoque")
@@ -200,3 +196,6 @@ try:
 
 except Exception as erro:
     st.error(f"Erro ao consultar alertas: {erro}")
+
+
+st.caption("Aurora Motors © 2026")

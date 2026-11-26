@@ -211,35 +211,46 @@ if opcoes:
 
         atualizar = st.form_submit_button("Salvar alterações")
 
-        if atualizar:
-            if not novo_modelo.strip() or not nova_marca.strip():
-                st.error("Modelo e marca são obrigatórios.")
-            else:
-                try:
-                    executar("""
-                        UPDATE veiculos
-                        SET modelo = %s,
-                            marca = %s,
-                            ano = %s,
-                            cor = %s,
-                            motor = %s,
-                            preco = %s
-                        WHERE id_veiculo = %s
-                    """, (
-                        novo_modelo.strip(),
-                        nova_marca.strip(),
-                        novo_ano,
-                        nova_cor.strip() or None,
-                        novo_motor.strip() or None,
-                        novo_preco,
-                        id_veiculo
-                    ))
+    if atualizar:
+        if not novo_modelo.strip() or not nova_marca.strip():
+            st.error("Modelo e marca são obrigatórios.")
+        else:
+            try:
+                with conectar() as conexao:
+                    with conexao.cursor() as cursor:
 
-                    st.success("Veículo atualizado!")
-                    st.rerun()
+                        # Atualizar informações do veículo
+                        cursor.execute("""
+                            UPDATE veiculos
+                            SET modelo = %s,
+                                marca = %s,
+                                ano = %s,
+                                cor = %s,
+                                motor = %s
+                            WHERE id_veiculo = %s
+                        """, (
+                            novo_modelo.strip(),
+                            nova_marca.strip(),
+                            novo_ano,
+                            nova_cor.strip() or None,
+                            novo_motor.strip() or None,
+                            id_veiculo
+                        ))
 
-                except Exception as erro:
-                    st.error(f"Erro ao atualizar: {erro}")
+                        # Atualizar preço através da procedure
+                        cursor.execute("""
+                            CALL atualizar_preco_veiculo(%s, %s)
+                        """, (
+                            id_veiculo,
+                            novo_preco
+                        ))
+
+                st.success("Veículo atualizado com sucesso!")
+                st.rerun()
+
+            except Exception as erro:
+                st.error(f"Erro ao atualizar: {erro}")
+
 else:
     st.info("Nenhum veículo cadastrado.")
 

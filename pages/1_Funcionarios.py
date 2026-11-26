@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 from datetime import date
 
-from database.conexao import consultar, executar
+from database.conexao import consultar, executar, conectar
 
 
 st.set_page_config(
@@ -86,6 +86,7 @@ with st.form("form_cadastro_funcionario"):
 
     with col2:
         cargo = st.text_input("Cargo")
+
         salario = st.number_input(
             "Salário (R$)",
             min_value=0.0,
@@ -110,28 +111,28 @@ with st.form("form_cadastro_funcionario"):
             st.error("Preencha nome, CPF e cargo.")
         else:
             try:
-                executar("""
-                    INSERT INTO funcionarios
-                    (nome, cpf, email, telefone, cargo,
-                     salario, data_admissao, id_departamento)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                """, (
-                    nome.strip(),
-                    cpf.strip(),
-                    email.strip() or None,
-                    telefone.strip() or None,
-                    cargo.strip(),
-                    salario,
-                    data_admissao,
-                    departamentos[departamento]
-                ))
+                with conectar() as conexao:
+                    with conexao.cursor() as cursor:
+                        cursor.execute("""
+                            CALL cadastrar_funcionario(
+                                %s, %s, %s, %s, %s, %s, %s, %s
+                            )
+                        """, (
+                            nome.strip(),
+                            cpf.strip(),
+                            email.strip() or None,
+                            telefone.strip() or None,
+                            cargo.strip(),
+                            salario,
+                            data_admissao,
+                            departamentos[departamento]
+                        ))
 
                 st.success("Funcionário cadastrado com sucesso!")
                 st.rerun()
 
             except Exception as erro:
                 st.error(f"Não foi possível cadastrar: {erro}")
-
 
 # selecionar funcionário para edição ou exclusão
 

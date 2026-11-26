@@ -2,7 +2,7 @@
 import streamlit as st
 import pandas as pd
 
-from database.conexao import consultar, executar
+from database.conexao import consultar, executar, conectar
 
 
 st.set_page_config(
@@ -78,17 +78,17 @@ with st.form("form_cadastrar_cliente"):
             st.error("Nome e CPF são obrigatórios.")
         else:
             try:
-                executar("""
-                    INSERT INTO clientes
-                    (nome, cpf, email, telefone, endereco)
-                    VALUES (%s, %s, %s, %s, %s)
-                """, (
-                    nome.strip(),
-                    cpf.strip(),
-                    email.strip() or None,
-                    telefone.strip() or None,
-                    endereco.strip() or None
-                ))
+                with conectar() as conexao:
+                    with conexao.cursor() as cursor:
+                        cursor.execute("""
+                            CALL cadastrar_cliente(%s, %s, %s, %s, %s)
+                        """, (
+                            nome.strip(),
+                            cpf.strip(),
+                            email.strip() or None,
+                            telefone.strip() or None,
+                            endereco.strip() or None
+                        ))
 
                 st.success("Cliente cadastrado com sucesso!")
                 st.rerun()

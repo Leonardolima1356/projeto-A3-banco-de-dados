@@ -16,7 +16,6 @@ st.title("Vendas")
 
 
 # consultar histórico de vendas
-
 st.subheader("Histórico de vendas")
 
 try:
@@ -144,7 +143,7 @@ try:
 
             confirmar = st.form_submit_button("Registrar venda")
 
-        # registrar venda e atualizar estoque
+        # registrar venda através de procedure
         if confirmar:
             id_cliente = mapa_clientes[cliente_escolhido]
             id_funcionario = mapa_funcionarios[funcionario_escolhido]
@@ -154,88 +153,25 @@ try:
                 with conectar() as conexao:
                     with conexao.cursor() as cursor:
 
-                        # bloquear estoque durante a venda
-                        cursor.execute("""
-                            SELECT
-                                e.quantidade,
-                                v.preco
-                            FROM estoque e
-                            INNER JOIN veiculos v
-                                ON e.id_veiculo = v.id_veiculo
-                            WHERE e.id_veiculo = %s
-                            FOR UPDATE OF e
-                        """, (id_veiculo,))
-
-                        resultado = cursor.fetchone()
-
-                        if resultado is None:
-                            raise ValueError(
-                                "Estoque não encontrado para este veículo."
-                            )
-
-                        estoque_atual, preco_atual = resultado
-
-                        if int(quantidade) > estoque_atual:
-                            raise ValueError(
-                                f"Estoque insuficiente. "
-                                f"Disponível: {estoque_atual} unidade(s)."
-                            )
-
-                        valor_total = (
-                            Decimal(str(preco_atual)) * int(quantidade)
-                        )
-
-                        # registrar a venda
-                        cursor.execute("""
-                            INSERT INTO vendas (
+                        cursor.execute(
+                            """
+                            CALL registrar_venda(%s, %s, %s, %s)
+                            """,
+                            (
                                 id_cliente,
                                 id_funcionario,
-                                valor_total,
-                                status
-                            )
-                            VALUES (%s, %s, %s, %s)
-                            RETURNING id_venda
-                        """, (
-                            id_cliente,
-                            id_funcionario,
-                            valor_total,
-                            "Concluida"
-                        ))
-
-                        id_venda = cursor.fetchone()[0]
-
-                        # registrar item vendido
-                        cursor.execute("""
-                            INSERT INTO itens_venda (
-                                id_venda,
                                 id_veiculo,
-                                quantidade,
-                                preco_unitario
+                                int(quantidade)
                             )
-                            VALUES (%s, %s, %s, %s)
-                        """, (
-                            id_venda,
-                            id_veiculo,
-                            int(quantidade),
-                            preco_atual
-                        ))
+                        )
 
-                        # atualizar estoque
-                        cursor.execute("""
-                            UPDATE estoque
-                            SET
-                                quantidade = quantidade - %s,
-                                ultima_atualizacao = CURRENT_TIMESTAMP
-                            WHERE id_veiculo = %s
-                        """, (int(quantidade), id_veiculo))
-
-                st.success(
-                    f"Venda #{id_venda} registrada com sucesso!"
-                )
+                st.success("Venda registrada com sucesso!")
                 st.rerun()
 
             except Exception as erro:
-                st.error(f"Não foi possível registrar a venda: {erro}")
+                st.error(
+                    f"Não foi possível registrar a venda: {erro}"
+                )
 
 except Exception as erro:
     st.error("Erro ao carregar os dados para a venda.")
