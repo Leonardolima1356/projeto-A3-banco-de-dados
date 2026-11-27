@@ -2,7 +2,7 @@
 import streamlit as st
 import pandas as pd
 
-from database.conexao import conectar, consultar, executar
+from database.conexao import conectar, consultar
 
 
 st.set_page_config(
@@ -239,10 +239,13 @@ if opcoes:
 
                         # Atualizar preço através da procedure
                         cursor.execute("""
-                            CALL atualizar_preco_veiculo(%s, %s)
+                            CALL atualizar_preco_veiculo(
+                                    %s::INTEGER,
+                                    %s::NUMERIC
+                            )
                         """, (
-                            id_veiculo,
-                            novo_preco
+                            int(id_veiculo),
+                            float(novo_preco)
                         ))
 
                 st.success("Veículo atualizado com sucesso!")

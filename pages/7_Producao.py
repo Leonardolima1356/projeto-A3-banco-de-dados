@@ -200,18 +200,18 @@ try:
                             if novo_status == "Concluida":
                                 # Concluir produção através de procedure
                                 cursor.execute(
-                                    "CALL concluir_producao(%s)",
-                                    (id_producao,)
+                                    "CALL concluir_producao(%s::INTEGER)",
+                                    (int(id_producao),)
                                 )
 
                             elif novo_status == "Cancelada":
                                 # Cancelar produção
                                 cursor.execute("""
                                     UPDATE producao
-                                    SET status = %s
-                                    WHERE id_producao = %s
-                                      AND status = 'Em andamento'
-                                """, (novo_status, id_producao))
+                                    SET status = %s::VARCHAR
+                                    WHERE id_producao = %s::INTEGER
+                                    AND status = 'Em andamento'
+                                """, (novo_status, int(id_producao)))
 
                                 if cursor.rowcount == 0:
                                     raise ValueError(

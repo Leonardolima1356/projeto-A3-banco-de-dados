@@ -113,20 +113,27 @@ with st.form("form_cadastro_funcionario"):
             try:
                 with conectar() as conexao:
                     with conexao.cursor() as cursor:
-                        cursor.execute("""
-                            CALL cadastrar_funcionario(
-                                %s, %s, %s, %s, %s, %s, %s, %s
-                            )
-                        """, (
-                            nome.strip(),
-                            cpf.strip(),
-                            email.strip() or None,
-                            telefone.strip() or None,
-                            cargo.strip(),
-                            salario,
-                            data_admissao,
-                            departamentos[departamento]
-                        ))
+                            cursor.execute("""
+                                CALL cadastrar_funcionario(
+                                    %s::VARCHAR,
+                                    %s::VARCHAR,
+                                    %s::VARCHAR,
+                                    %s::VARCHAR,
+                                    %s::VARCHAR,
+                                    %s::NUMERIC,
+                                    %s::DATE,
+                                    %s::INTEGER
+                                )
+                            """, (
+                                nome.strip(),
+                                cpf.strip(),
+                                email.strip() or None,
+                                telefone.strip() or None,
+                                cargo.strip(),
+                                salario,
+                                data_admissao,
+                                int(departamentos[departamento])
+                            ))
 
                 st.success("Funcionário cadastrado com sucesso!")
                 st.rerun()

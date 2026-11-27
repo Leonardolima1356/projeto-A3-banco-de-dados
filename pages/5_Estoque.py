@@ -105,14 +105,17 @@ if veiculos:
         try:
             with conectar() as conexao:
                 with conexao.cursor() as cursor:
-                    cursor.execute(
-                        "CALL movimentar_estoque(%s, %s, %s)",
-                        (
-                            opcoes[veiculo],
-                            int(quantidade),
-                            "Entrada"
+                    cursor.execute("""
+                        CALL movimentar_estoque(
+                            %s::INTEGER,
+                            %s::INTEGER,
+                            %s::VARCHAR
                         )
-                    )
+                    """, (
+                        int(opcoes[veiculo]),
+                        int(quantidade),
+                        "Entrada"
+                    ))
 
             st.success("Entrada registrada com sucesso!")
             st.rerun()
@@ -148,14 +151,17 @@ if veiculos:
         try:
             with conectar() as conexao:
                 with conexao.cursor() as cursor:
-                    cursor.execute(
-                        "CALL movimentar_estoque(%s, %s, %s)",
-                        (
-                            opcoes[veiculo_saida],
-                            int(quantidade_saida),
-                            "Saida"
+                    cursor.execute("""
+                        CALL movimentar_estoque(
+                            %s::INTEGER,
+                            %s::INTEGER,
+                            %s::VARCHAR
                         )
-                    )
+                    """, (
+                        int(opcoes[veiculo_saida]),
+                        int(quantidade_saida),
+                        "Saida"
+                    ))
 
             st.success("Saída registrada com sucesso!")
             st.rerun()

@@ -34,7 +34,7 @@ O banco de dados possui as seguintes tabelas:
 
 ## Como Executar
 
-### 1. Python
+### 1. Tenha Python
 ### 2. Clone ou baixe o projeto
 ### 3. Crie um ambiente virtual
 ```bash
